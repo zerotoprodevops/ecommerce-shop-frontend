@@ -2,66 +2,93 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>E-Commerce Store</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My E-Commerce Store</title>
     <style>
-        body { font-family: sans-serif; margin: 40px; }
-        .product { border: 1px solid #ccc; padding: 15px; margin-bottom: 10px; width: 300px; }
-        .btn { background-color: #4CAF50; color: white; padding: 5px 10px; border: none; cursor: pointer; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; margin: 0; padding: 20px; }
+        h1 { text-align: center; color: #333; }
+        .store-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 1200px; margin: 0 auto; }
+        .product-card { background: white; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); padding: 20px; width: 250px; text-align: center; }
+        .product-card h3 { margin: 10px 0; color: #2c3e50; }
+        .product-card p { color: #27ae60; font-size: 1.2em; font-weight: bold; }
+        .btn { background-color: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; transition: background 0.3s; }
+        .btn:hover { background-color: #2980b9; }
+        #message { text-align: center; margin-top: 20px; font-weight: bold; color: #e74c3c; height: 20px; }
     </style>
 </head>
 <body>
-    <h1>My Store</h1>
-    <div id="product-list">Loading products...</div>
+
+    <h1>Welcome to the E-Commerce Store</h1>
+    <div id="message"></div>
+    
+    <div class="store-container" id="product-list">
+        <!-- Products will be loaded here -->
+    </div>
 
     <script>
-        // In K8, this would be your Ingress URL (e.g., api.mjs.com)
-        const PRODUCT_API_URL = 'http://product-service:5000'; 
-        const ORDER_API_URL = 'http://order-service:5001';
+        // We use the single Ingress domain. 
+        // The Ingress Controller will route /products to the Product Service
+        // and /orders to the Order Service based on the path.
+        const API_BASE = 'http://api.mjs.com';
 
-        async function fetchProducts() {
+        async function loadProducts() {
             try {
-                const response = await fetch(`${PRODUCT_API_URL}/products`);
+                const response = await fetch(`${API_BASE}/products`);
+                if (!response.ok) throw new Error("Failed to fetch");
+                
                 const products = await response.json();
-                
                 const list = document.getElementById('product-list');
-                list.innerHTML = '';
+                list.innerHTML = ''; // Clear loading state
                 
-                products.forEach(p => {
-                    const div = document.createElement('div');
-                    div.className = 'product';
-                    div.innerHTML = `
-                        <h3>${p.name}</h3>
-                        <p>Price: $${p.price}</p>
-                        <button class="btn" onclick="buyProduct(${p.id})">Buy Now</button>
+                products.forEach(product => {
+                    const card = document.createElement('div');
+                    card.className = 'product-card';
+                    card.innerHTML = `
+                        <h3>${product.name}</h3>
+                        <p>$${product.price.toFixed(2)}</p>
+                        <button class="btn" onclick="buyProduct(${product.id})">Buy Now</button>
                     `;
-                    list.appendChild(div);
+                    list.appendChild(card);
                 });
             } catch (error) {
-                document.getElementById('product-list').innerText = "Error loading products.";
+                document.getElementById('message').innerText = "Failed to load products. Is the API running?";
+                console.error(error);
             }
         }
 
         async function buyProduct(productId) {
+            const msgElement = document.getElementById('message');
+            msgElement.style.color = '#3498db';
+            msgElement.innerText = "Processing order...";
+
             try {
-                const response = await fetch(`${ORDER_API_URL}/orders`, {
+                const response = await fetch(`${API_BASE}/orders`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ product_id: productId, quantity: 1 })
+                    body: JSON.stringify({ 
+                        product_id: productId, 
+                        quantity: 1 
+                    })
                 });
                 
                 if (response.ok) {
-                    alert("Order placed successfully!");
+                    msgElement.style.color = '#27ae60';
+                    msgElement.innerText = "✅ Order placed successfully!";
+                    setTimeout(() => msgElement.innerText = "", 3000);
                 } else {
                     const err = await response.json();
-                    alert("Failed: " + err.error);
+                    msgElement.style.color = '#e74c3c';
+                    msgElement.innerText = "❌ Failed: " + err.error;
                 }
             } catch (error) {
-                alert("Error placing order.");
+                msgElement.style.color = '#e74c3c';
+                msgElement.innerText = "❌ Error placing order. Is the API running?";
             }
         }
 
-        // Load products on page load
-        fetchProducts();
+        // Load products when the page opens
+        window.onload = loadProducts;
     </script>
+
 </body>
 </html>
